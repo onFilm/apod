@@ -1,0 +1,6 @@
+@echo off
+echo Pulling the llama3.1 model using Ollama...
+ollama pull llama3.1
+
+echo Starting the application...
+python -m streamlit run src/app.py
