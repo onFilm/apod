@@ -40,6 +40,8 @@
         <ng-container *ngIf="record.media_type === 'image'; else videoTemplate">
           <img 
             (load)="onImageLoad()"
+            (error)="onImageLoad()"
+            referrerpolicy="no-referrer"
             [alt]="record.title" 
             [src]="record.hdurl || record.url"
             style="width: 100%; height: 100%; object-fit: contain; max-height: 80vh;"
@@ -48,10 +50,24 @@
         </ng-container>
         
         <ng-template #videoTemplate>
-          <iframe 
-            [src]="sanitizeVideoURL(record!.url)" 
+          <video *ngIf="videoMode(record!.url) === 'video-file'"
+            [src]="record!.url"
+            controls playsinline preload="metadata"
+            style="width: 100%; max-height: 80vh; background: #000;"
+          ></video>
+          <iframe *ngIf="videoMode(record!.url) === 'iframe'"
+            [src]="sanitizeVideoURL(record!.url)"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowfullscreen
             style="width: 100%; height: 100%; min-height: 600px; border: none;"
           ></iframe>
+          <a *ngIf="videoMode(record!.url) === 'external'"
+            [href]="record!.url" target="_blank" rel="noopener noreferrer"
+            style="display: flex; align-items: center; justify-content: center; width: 100%; min-height: 400px; color: #fff; font-size: 1.2em; text-decoration: none;"
+          >
+            <span><i class="external alternate icon"></i> Open interactive media</span>
+          </a>
         </ng-template>
       </div>
         

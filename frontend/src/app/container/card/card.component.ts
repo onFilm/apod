@@ -6,6 +6,7 @@ import { Store } from '@ngrx/store';
 import { apodActions } from '../../store/apod.action';
 import { Observable } from 'rxjs';
 import { isDateLiked } from '../../store/apod.selector';
+import { getVideoRenderMode, VideoRenderMode } from '../../shared/media.util';
 
 @Component({
   selector: 'app-card',
@@ -41,6 +42,10 @@ export class CardComponent implements OnInit {
 
   sanitizeVideoURL(url: string) {
     return this._sanitizer.bypassSecurityTrustResourceUrl(url);
+  }
+
+  videoMode(url: string): VideoRenderMode {
+    return getVideoRenderMode(url);
   }
 
   likeImage(date: string) {

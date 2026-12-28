@@ -10,6 +10,7 @@ import { isDateLiked } from '../../store/apod.selector';
 import { Observable } from 'rxjs';
 import { selectFullRecordImageLoading } from '../../store/apod.reducer';
 import { ApodData } from '../../types/apod.interface';
+import { getVideoRenderMode, VideoRenderMode } from '../../shared/media.util';
 
 @Component({
     selector: 'app-fullrecord',
@@ -63,6 +64,10 @@ export class FullrecordComponent {
 
   sanitizeVideoURL(url: string) {
     return this._sanitizer.bypassSecurityTrustResourceUrl(url);
+  }
+
+  videoMode(url: string): VideoRenderMode {
+    return getVideoRenderMode(url);
   }
 
   

@@ -3,8 +3,22 @@
     <div class="card" style="width: 100%; height: 100%; display: flex; flex-direction: column;">
         <div class="image">
             <img style="height: 250px; object-fit: cover; width: 100%;" loading="lazy" referrerpolicy="no-referrer" alt="{{title}}" [src]="url" *ngIf="media_type === 'image'">
-            <iframe style="width: 100%; height: 250px;" [src]="sanitizeVideoURL(url)"
-                *ngIf="media_type === 'video'"></iframe>
+            <ng-container *ngIf="media_type === 'video'">
+                <video *ngIf="videoMode(url) === 'video-file'"
+                    style="width: 100%; height: 250px; background: #000; object-fit: cover;"
+                    controls playsinline preload="metadata" [src]="url"></video>
+                <iframe *ngIf="videoMode(url) === 'iframe'"
+                    style="width: 100%; height: 250px; border: 0;"
+                    [src]="sanitizeVideoURL(url)"
+                    referrerpolicy="strict-origin-when-cross-origin"
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowfullscreen></iframe>
+                <a *ngIf="videoMode(url) === 'external'"
+                    [href]="url" target="_blank" rel="noopener noreferrer"
+                    style="display: flex; align-items: center; justify-content: center; height: 250px; background: #1b1c1d; color: #fff; text-decoration: none;">
+                    <span><i class="external alternate icon"></i> Open interactive media</span>
+                </a>
+            </ng-container>
             <img style="height: 250px; object-fit: cover; width: 100%;" alt="Placeholder" src="https://placehold.co/450x250/eeeeee/999999?text=No+Media" *ngIf="media_type !== 'image' && media_type !== 'video'">
         </div>
         <div class="content" style="flex-grow: 1;">
