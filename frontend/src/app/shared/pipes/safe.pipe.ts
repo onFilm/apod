@@ -1,43 +1,20 @@
-// Angular
 import { Pipe, PipeTransform } from '@angular/core';
-import { DomSanitizer, SafeHtml, SafeStyle, SafeScript, SafeUrl, SafeResourceUrl } from '@angular/platform-browser';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 
 /**
- * Sanitize HTML
+ * Marks trusted embed URLs (e.g., YouTube/Vimeo APOD videos) as safe resource URLs.
  */
 @Pipe({
-  name: 'safe'
+  name: 'safe',
+  standalone: true
 })
 export class SafePipe implements PipeTransform {
-  /**
-   * Pipe Constructor
-   *
-   * @param _sanitizer: DomSanitezer
-   */
-  // tslint:disable-next-line
-  constructor(protected _sanitizer: DomSanitizer) {
-  }
+  constructor(private readonly sanitizer: DomSanitizer) {}
 
-  /**
-   * Transform
-   *
-   * @param value: string
-   * @param type: string
-   */
-  transform(value: string, type: string): SafeHtml | SafeStyle | SafeScript | SafeUrl | SafeResourceUrl {
-    switch (type) {
-      case 'html':
-        return this._sanitizer.bypassSecurityTrustHtml(value);
-      case 'style':
-        return this._sanitizer.bypassSecurityTrustStyle(value);
-      case 'script':
-        return this._sanitizer.bypassSecurityTrustScript(value);
-      case 'url':
-        return this._sanitizer.bypassSecurityTrustUrl(value);
-      case 'resourceUrl':
-        return this._sanitizer.bypassSecurityTrustResourceUrl(value);
-      default:
-        return this._sanitizer.bypassSecurityTrustHtml(value);
+  transform(value: string, type: 'resourceUrl' = 'resourceUrl'): SafeResourceUrl {
+    if (type !== 'resourceUrl') {
+      throw new Error(`Unsupported SafePipe type: ${type}`);
     }
+    return this.sanitizer.bypassSecurityTrustResourceUrl(value);
   }
 }

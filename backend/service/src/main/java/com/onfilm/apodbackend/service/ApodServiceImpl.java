@@ -22,76 +22,81 @@ import java.time.LocalDate;
 @Slf4j
 public class ApodServiceImpl implements ApodService {
 
+    private static final int DEFAULT_PAGE_SIZE = 20;
+
     private final NasaClient nasaClient;
     private final ApodRepository apodRepository;
 
     /**
-     * Fetches APOD data from the NASA client.
+     * Fetches APOD data from the local database first, falling back to {@link NasaClient}.
      *
      * @param date The date to fetch data for.
      * @return A Mono emitting the ApodResponse.
      */
     @Override
     public Mono<ApodResponse> getApod(LocalDate date) {
-        log.debug("Delegating fetch for date {} to NasaClient", date);
-        return nasaClient.fetchApod(date);
+        return apodRepository.findById(date)
+                .map(apod -> Mono.just(convertToApodResponse(apod)))
+                .orElseGet(() -> {
+                    log.debug("APOD for {} not in local DB, delegating to NasaClient", date);
+                    return nasaClient.fetchApod(date);
+                });
     }
 
     /**
-     * Retrieves a list of APOD data with optional sorting and pagination.
+     * Retrieves a paginated list of APOD data directly from the database.
      *
      * @param sortField The field to sort by (e.g., "date").
      * @param sortOrder The sort order (e.g., "asc", "desc").
-     * @param offset The starting index for pagination.
-     * @param size The number of results to return for pagination.
+     * @param offset    The starting index for pagination.
+     * @param size      The number of results to return for pagination.
      * @return A Flux emitting a list of ApodResponse.
      */
     @Override
     public Flux<ApodResponse> getApods(String sortField, String sortOrder, Integer offset, Integer size) {
-        Sort sort = Sort.unsorted();
-        if (sortField != null && !sortField.isEmpty()) {
-            Sort.Direction direction = "desc".equalsIgnoreCase(sortOrder) ? Sort.Direction.DESC : Sort.Direction.ASC;
-            sort = Sort.by(direction, sortField);
-        }
-
-        Flux<Apod> apodsFlux = Flux.fromIterable(apodRepository.findAll(sort));
-
-        if (offset != null && offset >= 0) {
-            apodsFlux = apodsFlux.skip(offset);
-        }
-        if (size != null && size > 0) {
-            apodsFlux = apodsFlux.take(size);
-        }
-
-        return apodsFlux.map(this::convertToApodResponse);
+        Pageable pageable = buildPageable(sortField, sortOrder, offset, size);
+        return Flux.fromIterable(apodRepository.findAll(pageable).getContent())
+                .map(this::convertToApodResponse);
     }
 
     /**
      * Searches for APODs based on a search term and returns a paginated list.
      *
      * @param searchTerm The term to search for in APOD titles or explanations.
-     * @param sortField The field to sort by (e.g., "date").
-     * @param sortOrder The sort order (e.g., "asc", "desc").
-     * @param offset The starting index for pagination.
-     * @param size The number of results to return for pagination.
+     * @param sortField  The field to sort by (e.g., "date").
+     * @param sortOrder  The sort order (e.g., "asc", "desc").
+     * @param offset     The starting index for pagination.
+     * @param size       The number of results to return for pagination.
      * @return A Flux emitting a list of ApodResponse.
      */
     @Override
     public Flux<ApodResponse> searchApods(String searchTerm, String sortField, String sortOrder, Integer offset, Integer size) {
+        Pageable pageable = buildPageable(sortField, sortOrder, offset, size);
+        return Flux.fromIterable(
+                        apodRepository.findByTitleContainingIgnoreCaseOrExplanationContainingIgnoreCase(
+                                searchTerm, searchTerm, pageable))
+                .map(this::convertToApodResponse);
+    }
+
+    /**
+     * Builds a {@link Pageable} instance from optional sort and pagination inputs.
+     *
+     * @param sortField The field to sort by.
+     * @param sortOrder The sort order ("asc" or "desc").
+     * @param offset    The starting row offset.
+     * @param size      The requested page size.
+     * @return A {@link Pageable} configured with safe defaults.
+     */
+    private Pageable buildPageable(String sortField, String sortOrder, Integer offset, Integer size) {
         Sort sort = Sort.unsorted();
         if (sortField != null && !sortField.isEmpty()) {
             Sort.Direction direction = "desc".equalsIgnoreCase(sortOrder) ? Sort.Direction.DESC : Sort.Direction.ASC;
             sort = Sort.by(direction, sortField);
         }
-
-        int effectiveSize = (size != null && size > 0) ? size : 20; // Default size from controller
+        int effectiveSize = (size != null && size > 0) ? size : DEFAULT_PAGE_SIZE;
         int effectiveOffset = (offset != null && offset >= 0) ? offset : 0;
-        int page = effectiveOffset / effectiveSize; // Calculate page number
-
-        Pageable pageable = PageRequest.of(page, effectiveSize, sort);
-
-        return Flux.fromIterable(apodRepository.findByTitleContainingIgnoreCaseOrExplanationContainingIgnoreCase(searchTerm, searchTerm, pageable))
-                .map(this::convertToApodResponse);
+        int page = effectiveOffset / effectiveSize;
+        return PageRequest.of(page, effectiveSize, sort);
     }
 
     /**

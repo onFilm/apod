@@ -1,0 +1,36 @@
+name: Agent CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'agent/**'
+      - '.github/workflows/agent-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'agent/**'
+      - '.github/workflows/agent-ci.yml'
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: agent/requirements.txt
+
+      - name: Install dependencies and run pytest
+        working-directory: agent
+        run: |
+          pip install -r requirements.txt
+          pytest
+
+      - name: Build Docker image
+        working-directory: agent
+        run: docker build -t apod-agent:ci .

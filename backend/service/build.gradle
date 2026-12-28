@@ -2,14 +2,15 @@ plugins {
     id 'java'
     id 'org.springframework.boot'
     id 'io.spring.dependency-management'
-    id 'checkstyle' // Add the checkstyle plugin
-    id 'jacoco' // Add JaCoCo plugin
+    id 'checkstyle'
+    id 'jacoco'
 }
 
 dependencies {
-    implementation 'org.springframework.boot:spring-boot-starter-web'
     implementation 'org.springframework.boot:spring-boot-starter-webflux'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springdoc:springdoc-openapi-starter-webflux-ui:2.6.0'
     runtimeOnly 'com.h2database:h2'
     implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310'
     compileOnly 'org.projectlombok:lombok'
@@ -20,11 +21,10 @@ dependencies {
     testAnnotationProcessor 'org.projectlombok:lombok'
 }
 
-// Checkstyle configuration
 checkstyle {
-    toolVersion = '10.12.0' // Specify Checkstyle version
-    configFile = rootProject.file('checkstyle.xml') // Use the checkstyle.xml from the project root
-    sourceSets = [sourceSets.main, sourceSets.test] // Apply to main and test source sets
+    toolVersion = '10.12.0'
+    configFile = rootProject.file('checkstyle.xml')
+    sourceSets = [sourceSets.main, sourceSets.test]
 }
 
 tasks.named('test') {
@@ -38,11 +38,11 @@ tasks.named('bootJar') {
 }
 
 jacoco {
-    toolVersion = "0.8.12" // Specify JaCoCo version
+    toolVersion = "0.8.12"
 }
 
 jacocoTestReport {
-    dependsOn tasks.test // Ensure tests are run before generating the report
+    dependsOn tasks.test
     reports {
         xml.required = true
         csv.required = false
@@ -55,7 +55,7 @@ jacocoTestReport {
                 'com/onfilm/apodbackend/ApodBackendApplication.class',
                 'com/onfilm/apodbackend/config/**',
                 'com/onfilm/apodbackend/model/**',
-                'com/onfilm/apodbackend/ApodBackendApplicationKt.class' // Exclude if Kotlin is used
+                'com/onfilm/apodbackend/ApodBackendApplicationKt.class'
             ])
         }))
     }
@@ -76,12 +76,12 @@ jacocoTestCoverageVerification {
             limit {
                 counter = 'INSTRUCTION'
                 value = 'COVEREDRATIO'
-                minimum = 0.90 // 90% instruction coverage
+                minimum = 0.90
             }
             limit {
                 counter = 'BRANCH'
                 value = 'COVEREDRATIO'
-                minimum = 0.90 // 90% branch coverage
+                minimum = 0.90
             }
         }
     }

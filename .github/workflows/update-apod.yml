@@ -2,7 +2,6 @@ name: Update APOD Data
 
 on:
   schedule:
-    # Run automatically every day at 06:00 UTC
     - cron: '0 6 * * *'
   workflow_dispatch:
     inputs:
@@ -22,8 +21,7 @@ jobs:
   update-apod:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
         with:
           ref: main
 
@@ -34,7 +32,7 @@ jobs:
 
       - name: Run Update Script
         id: update_script
-        run: node scripts/update-apod.js "${{ github.event.inputs.date }}"
+        run: node backend/scripts/update-apod.js "${{ github.event.inputs.date }}"
 
       - name: Commit and Push Changes
         if: steps.update_script.outputs.changed == 'true'
@@ -44,14 +42,12 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add service/src/main/resources/apod_data.json
-
+          git add backend/service/src/main/resources/apod_data.json
           if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
             COMMIT_MSG="chore(apod): backfill APOD for $APOD_DATE"
           else
             COMMIT_MSG="chore(apod): add APOD for $APOD_DATE"
           fi
-
           git commit -m "$COMMIT_MSG"
           git pull --rebase origin main
           git push origin main

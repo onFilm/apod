@@ -1,4 +1,7 @@
 export const environment = {
   production: true,
-  apiUrl: '' // Change this to your production API URL
+  mode: 'api' as 'api' | 'static',
+  apiUrl: '',
+  staticDataUrl: 'assets/data',
+  pageSize: 6
 };

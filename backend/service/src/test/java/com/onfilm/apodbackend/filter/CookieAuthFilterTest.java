@@ -33,8 +33,7 @@ class CookieAuthFilterTest {
     private ObjectMapper objectMapper;
 
     /**
-     * A simple test controller to act as the downstream service protected by the filter.
-     * CrossOrigin is added so that Spring's default CORS processor doesn't reject the OPTIONS request.
+     * Test controller simulating protected and public routes.
      */
     @RestController
     @CrossOrigin(origins = "http://example.com")
@@ -48,25 +47,31 @@ class CookieAuthFilterTest {
         public Mono<String> authEndpoint() {
             return Mono.just("auth");
         }
+
+        @GetMapping("/actuator/health")
+        public Mono<String> healthEndpoint() {
+            return Mono.just("{\"status\":\"UP\"}");
+        }
+
+        @GetMapping("/swagger-ui/index.html")
+        public Mono<String> swaggerEndpoint() {
+            return Mono.just("swagger");
+        }
     }
 
     @BeforeEach
     void setUp() {
-        // Instantiate the filter with its dependencies
         CookieAuthFilter cookieAuthFilter = new CookieAuthFilter(objectMapper, sessionService);
-
-        // Build a WebTestClient that is bound to the test controller and explicitly includes the filter
         webTestClient = WebTestClient.bindToController(new TestController())
                 .webFilter(cookieAuthFilter)
                 .build();
     }
 
     /**
-     * Tests that the filter allows requests with a valid session cookie to pass through.
-     * @throws JsonProcessingException if the ObjectMapper fails to write the value
+     * Tests that requests with a valid session cookie pass through.
      */
     @Test
-    void filter_whenRequestHasValidSessionCookie_shouldAllowRequest() throws JsonProcessingException {
+    void filter_whenRequestHasValidSessionCookie_shouldAllowRequest() {
         when(sessionService.isValidSession("valid-session-id")).thenReturn(true);
 
         webTestClient.get().uri("/test")
@@ -77,12 +82,14 @@ class CookieAuthFilterTest {
     }
 
     /**
-     * Tests that the filter rejects requests that do not have a session cookie with an HTTP 401 Unauthorized status.
-     * @throws JsonProcessingException if the ObjectMapper fails to write the value
+     * Tests that requests without a session cookie receive HTTP 401.
+     *
+     * @throws JsonProcessingException if JSON serialization fails
      */
     @Test
     void filter_whenRequestHasNoSessionCookie_shouldReturnUnauthorized() throws JsonProcessingException {
-        when(objectMapper.writeValueAsBytes(any())).thenReturn("{\"error\":\"Unauthorized\",\"message\":\"A valid session-id cookie is required to access this endpoint.\"}".getBytes());
+        when(objectMapper.writeValueAsBytes(any())).thenReturn(
+                "{\"error\":\"Unauthorized\",\"message\":\"A valid session-id cookie is required to access this endpoint.\"}".getBytes());
 
         webTestClient.get().uri("/test")
                 .exchange()
@@ -94,13 +101,15 @@ class CookieAuthFilterTest {
     }
 
     /**
-     * Tests that the filter rejects requests with an invalid session cookie with an HTTP 401 Unauthorized status.
-     * @throws JsonProcessingException if the ObjectMapper fails to write the value
+     * Tests that requests with an invalid session cookie receive HTTP 401.
+     *
+     * @throws JsonProcessingException if JSON serialization fails
      */
     @Test
     void filter_whenRequestHasInvalidSessionCookie_shouldReturnUnauthorized() throws JsonProcessingException {
         when(sessionService.isValidSession("invalid-session-id")).thenReturn(false);
-        when(objectMapper.writeValueAsBytes(any())).thenReturn("{\"error\":\"Unauthorized\",\"message\":\"A valid session-id cookie is required to access this endpoint.\"}".getBytes());
+        when(objectMapper.writeValueAsBytes(any())).thenReturn(
+                "{\"error\":\"Unauthorized\",\"message\":\"A valid session-id cookie is required to access this endpoint.\"}".getBytes());
 
         webTestClient.get().uri("/test")
                 .cookie("session-id", "invalid-session-id")
@@ -109,7 +118,7 @@ class CookieAuthFilterTest {
     }
 
     /**
-     * Tests that the filter allows requests to the authentication endpoint to pass through without a session cookie.
+     * Tests that /api/v1/authenticate is accessible without a cookie.
      */
     @Test
     void filter_whenRequestIsForAuthEndpoint_shouldAllowRequestWithoutCookie() {
@@ -120,8 +129,29 @@ class CookieAuthFilterTest {
     }
 
     /**
-     * Tests that the filter allows OPTIONS requests to pass through without a session cookie,
-     * which is necessary for CORS preflight requests.
+     * Tests that /actuator/health is accessible without a cookie.
+     */
+    @Test
+    void filter_whenRequestIsForHealthEndpoint_shouldAllowRequestWithoutCookie() {
+        webTestClient.get().uri("/actuator/health")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class).isEqualTo("{\"status\":\"UP\"}");
+    }
+
+    /**
+     * Tests that Swagger UI routes are accessible without a cookie.
+     */
+    @Test
+    void filter_whenRequestIsForSwaggerPrefix_shouldAllowRequestWithoutCookie() {
+        webTestClient.get().uri("/swagger-ui/index.html")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class).isEqualTo("swagger");
+    }
+
+    /**
+     * Tests that OPTIONS preflight requests pass through without a cookie.
      */
     @Test
     void filter_whenRequestIsOptions_shouldAllowRequestWithoutCookie() {
@@ -133,8 +163,9 @@ class CookieAuthFilterTest {
     }
 
     /**
-     * Tests that the filter returns a 500 Internal Server Error when the ObjectMapper fails to write the error response.
-     * @throws JsonProcessingException if the ObjectMapper fails to write the value
+     * Tests that JSON serialization errors return HTTP 500.
+     *
+     * @throws JsonProcessingException if JSON serialization fails
      */
     @Test
     void filter_whenObjectMapperThrowsException_shouldReturnInternalServerError() throws JsonProcessingException {

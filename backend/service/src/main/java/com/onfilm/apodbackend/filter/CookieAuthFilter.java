@@ -18,31 +18,41 @@ import org.springframework.web.server.WebFilter;
 import org.springframework.web.server.WebFilterChain;
 import reactor.core.publisher.Mono;
 
+import java.util.List;
 import java.util.Map;
 
 /**
- * A web filter that intercepts incoming requests to validate a session cookie.
- * This filter is responsible for ensuring that only authenticated requests
- * (i.e., those with a valid session-id cookie) are allowed to proceed.
- *
- * <p>The filter allows unauthenticated access to the {@code /api/v1/authenticate}
- * endpoint and bypasses security for OPTIONS requests. For all other requests,
- * it checks for a valid session-id cookie. If the cookie is missing or invalid,
- * it returns an HTTP 401 Unauthorized response.</p>
+ * Web filter that validates the {@code session-id} cookie on protected routes while
+ * allowing public auth, health check, and OpenAPI/Swagger endpoints.
  */
 @Component
 @Slf4j
 @Order(1)
 public class CookieAuthFilter implements WebFilter {
 
+    private static final List<String> PUBLIC_PATHS = List.of(
+            "/api/v1/authenticate",
+            "/actuator/health",
+            "/actuator/info",
+            "/swagger-ui.html",
+            "/v3/api-docs"
+    );
+
+    private static final List<String> PUBLIC_PREFIXES = List.of(
+            "/actuator/health/",
+            "/swagger-ui/",
+            "/v3/api-docs/",
+            "/webjars/"
+    );
+
     private final ObjectMapper objectMapper;
     private final SessionService sessionService;
 
     /**
-     * Constructs a new {@code CookieAuthFilter} with the given dependencies.
+     * Constructs a new {@code CookieAuthFilter}.
      *
-     * @param objectMapper   The {@link ObjectMapper} to use for JSON serialization.
-     * @param sessionService The {@link SessionService} to use for session validation.
+     * @param objectMapper   The {@link ObjectMapper} used for JSON error responses.
+     * @param sessionService The {@link SessionService} used to validate sessions.
      */
     public CookieAuthFilter(ObjectMapper objectMapper, SessionService sessionService) {
         this.objectMapper = objectMapper;
@@ -50,59 +60,49 @@ public class CookieAuthFilter implements WebFilter {
     }
 
     /**
-     * Filters incoming web requests to enforce cookie-based authentication.
-     *
-     * <p>This method intercepts all incoming requests and performs the following checks:
-     * <ul>
-     *     <li>If the request is an OPTIONS request, it is allowed to pass through.</li>
-     *     <li>If the request is for the {@code /api/v1/authenticate} endpoint, it is allowed to pass through.</li>
-     *     <li>For all other requests, it checks for a "session-id" cookie. If the cookie is present and valid,
-     *         the request is allowed to proceed.</li>
-     *     <li>If the session cookie is missing or invalid, the request is rejected with an
-     *         HTTP 401 Unauthorized status.</li>
-     * </ul>
+     * Intercepts requests and enforces cookie-based authentication on non-public routes.
      *
      * @param exchange The current {@link ServerWebExchange}.
-     * @param chain    The {@link WebFilterChain} to pass control to the next filter.
-     * @return A {@link Mono} that indicates the completion of the filtering process.
+     * @param chain    The {@link WebFilterChain}.
+     * @return A {@link Mono} completing when filter processing finishes.
      */
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
-        log.info("CookieAuthFilter: Intercepting request for {}", request.getURI().getPath());
+        String path = request.getURI().getPath();
+        log.debug("CookieAuthFilter: Intercepting request for {}", path);
 
-        // Allow OPTIONS requests to pass through
-        if (request.getMethod() == HttpMethod.OPTIONS) {
-            log.info("CookieAuthFilter: OPTIONS request, passing through.");
+        if (request.getMethod() == HttpMethod.OPTIONS || isPublicPath(path)) {
             return chain.filter(exchange);
         }
 
-        // Allow access to the authentication endpoint without a cookie
-        if (request.getURI().getPath().equals("/api/v1/authenticate")) {
-            log.info("CookieAuthFilter: Authenticate endpoint, passing through.");
-            return chain.filter(exchange);
-        }
-
-        // Get the session cookie and validate it
         HttpCookie sessionCookie = request.getCookies().getFirst("session-id");
         if (sessionCookie != null && sessionService.isValidSession(sessionCookie.getValue())) {
-            log.info("CookieAuthFilter: Found valid session-id cookie, passing through.");
             return chain.filter(exchange);
         }
 
-        // If no valid cookie, reject the request
-        log.warn("CookieAuthFilter: No valid session-id cookie found for {}. Rejecting request.", request.getURI().getPath());
+        log.warn("CookieAuthFilter: No valid session-id cookie found for {}. Rejecting request.", path);
         return writeErrorResponse(exchange.getResponse());
     }
 
     /**
-     * Writes an HTTP 401 Unauthorized error response to the client.
+     * Checks whether the requested path is publicly accessible without a session cookie.
      *
-     * <p>This method sets the HTTP status code to 401 and writes a JSON error message
-     * to the response body, indicating that a valid session cookie is required.</p>
+     * @param path Request URI path.
+     * @return {@code true} if the path is allowlisted, otherwise {@code false}.
+     */
+    private boolean isPublicPath(String path) {
+        if (PUBLIC_PATHS.contains(path)) {
+            return true;
+        }
+        return PUBLIC_PREFIXES.stream().anyMatch(path::startsWith);
+    }
+
+    /**
+     * Writes an HTTP 401 JSON error response.
      *
-     * @param response The {@link ServerHttpResponse} to write the error to.
-     * @return A {@link Mono} that completes when the response has been written.
+     * @param response The HTTP response.
+     * @return A {@link Mono} completing once the response body is written.
      */
     private Mono<Void> writeErrorResponse(ServerHttpResponse response) {
         response.setStatusCode(HttpStatus.UNAUTHORIZED);
@@ -119,7 +119,6 @@ public class CookieAuthFilter implements WebFilter {
             return response.writeWith(Mono.just(buffer));
         } catch (JsonProcessingException e) {
             log.error("Error writing JSON error response", e);
-            // Fallback for if JSON processing fails
             response.setStatusCode(HttpStatus.INTERNAL_SERVER_ERROR);
             return response.setComplete();
         }

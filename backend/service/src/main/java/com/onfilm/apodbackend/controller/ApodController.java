@@ -3,8 +3,11 @@ package com.onfilm.apodbackend.controller;
 import com.onfilm.apodbackend.dto.ApodResponse;
 import com.onfilm.apodbackend.service.ApodService;
 import com.onfilm.apodbackend.service.SessionService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
@@ -27,22 +30,27 @@ import java.time.LocalDate;
 @RequestMapping("/api/v1")
 @RequiredArgsConstructor
 @Slf4j
+@Tag(name = "APOD", description = "Astronomy Picture of the Day endpoints")
 public class ApodController {
 
     private final ApodService apodService;
     private final SessionService sessionService;
+
+    @Value("${app.cookie.secure:true}")
+    private boolean cookieSecure = true;
 
     /**
      * Authenticates the user, creates a session, and returns a session cookie.
      *
      * @return A Mono emitting a success message.
      */
+    @Operation(summary = "Create session cookie")
     @GetMapping("/authenticate")
     public Mono<ResponseEntity<String>> authenticate() {
         String sessionId = sessionService.createSession();
         ResponseCookie cookie = ResponseCookie.from("session-id", sessionId)
                 .httpOnly(true)
-                .secure(true)
+                .secure(cookieSecure)
                 .path("/")
                 .maxAge(3600)
                 .build();
@@ -50,21 +58,21 @@ public class ApodController {
     }
 
     /**
-     * Invalidates the session and clearing the session cookie.
+     * Invalidates the session and clears the session cookie.
      *
      * @param sessionId The session ID from the cookie.
      * @return A Mono emitting a success message.
      */
+    @Operation(summary = "Invalidate session cookie")
     @PostMapping("/invalidate")
     public Mono<ResponseEntity<String>> invalidate(@CookieValue(name = "session-id", required = false) String sessionId) {
         if (sessionId != null) {
             sessionService.invalidateSession(sessionId);
         }
 
-        // Create a cookie that expires immediately to clear it from the browser.
         ResponseCookie deleteCookie = ResponseCookie.from("session-id", "")
                 .httpOnly(true)
-                .secure(true)
+                .secure(cookieSecure)
                 .path("/")
                 .maxAge(0)
                 .build();
@@ -75,9 +83,10 @@ public class ApodController {
     /**
      * Retrieves the APOD data for a specific date.
      *
-     * @param date The date for which to fetch the APOD.
+     * @param date The date for which to fetch the APOD (ISO YYYY-MM-DD).
      * @return A Mono emitting the ApodResponse.
      */
+    @Operation(summary = "Get APOD for a specific date")
     @GetMapping("/apod")
     public Mono<ApodResponse> getApod(
             @RequestParam(value = "date", required = false)
@@ -92,12 +101,13 @@ public class ApodController {
     /**
      * Retrieves a list of APOD data with optional sorting and pagination.
      *
-     * @param sort The field to sort by (e.g., "date").
-     * @param order The sort order (e.g., "asc", "desc").
+     * @param sort   The field to sort by (e.g., "date").
+     * @param order  The sort order (e.g., "asc", "desc").
      * @param offset The starting index for pagination.
-     * @param size The number of results to return for pagination.
+     * @param size   The number of results to return for pagination.
      * @return A Flux emitting a list of ApodResponse.
      */
+    @Operation(summary = "List APOD records with sorting and pagination")
     @GetMapping("/apods")
     public Flux<ApodResponse> getApods(
             @RequestParam(value = "_sort", required = false) String sort,
@@ -114,12 +124,13 @@ public class ApodController {
      * Searches for APODs based on a search term and returns a paginated list.
      *
      * @param searchTerm The term to search for in APOD titles or explanations.
-     * @param sort The field to sort by (e.g., "date").
-     * @param order The sort order (e.g., "asc", "desc").
-     * @param offset The starting index for pagination.
-     * @param size The number of results to return for pagination.
+     * @param sort       The field to sort by (e.g., "date").
+     * @param order      The sort order (e.g., "asc", "desc").
+     * @param offset     The starting index for pagination.
+     * @param size       The number of results to return for pagination.
      * @return A Flux emitting a list of ApodResponse.
      */
+    @Operation(summary = "Search APOD records by title or explanation")
     @GetMapping(value = "/apods", params = "q")
     public Flux<ApodResponse> searchApods(
             @RequestParam(value = "q") String searchTerm,

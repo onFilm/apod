@@ -1,4 +1,7 @@
 export const environment = {
   production: false,
-  apiUrl: '' // Local proxy handles /api calls
+  mode: 'api' as 'api' | 'static',
+  apiUrl: '',
+  staticDataUrl: 'assets/data',
+  pageSize: 6
 };
