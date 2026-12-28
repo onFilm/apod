@@ -72,8 +72,17 @@ async function main() {
       process.exit(0);
     }
 
-    // 2 & 3. Call APOD API and validate HTTP response
+    // 2 & 3. Call APOD API and validate HTTP response + payload quality
     const apodData = await fetchApodWithRetry(targetDate);
+    const mediaUrl = typeof apodData.url === 'string' ? apodData.url.trim() : '';
+    const isStub = apodData.title === 'NASA Science' && (!apodData.explanation || apodData.explanation.trim() === '');
+    if (!/^https?:\/\//i.test(mediaUrl) || isStub) {
+      console.warn(`Skipping invalid/stub APOD payload for ${targetDate}: title="${apodData.title}", url="${mediaUrl}"`);
+      if (githubOutput) {
+        await fs.appendFile(githubOutput, `changed=false\napod_date=${targetDate}\n`);
+      }
+      process.exit(0);
+    }
 
     // 8. If record doesn't exist: append object, sort chronologically, write back
     existingData.push(apodData);

@@ -29,12 +29,20 @@ async function main() {
     throw new Error(`Expected JSON array in ${INPUT_FILE}`);
   }
 
-  // Deduplicate by date and sort newest first.
+  // Deduplicate by date, skip records without a real http(s) media URL, and sort newest first.
   const byDate = new Map();
+  let skippedInvalid = 0;
   for (const record of records) {
-    if (record && typeof record.date === 'string' && record.date.trim() !== '') {
-      byDate.set(record.date.trim(), record);
+    if (!record || typeof record.date !== 'string' || record.date.trim() === '') {
+      skippedInvalid++;
+      continue;
     }
+    const url = typeof record.url === 'string' ? record.url.trim() : '';
+    if (!/^https?:\/\//i.test(url)) {
+      skippedInvalid++;
+      continue;
+    }
+    byDate.set(record.date.trim(), record);
   }
   const sorted = Array.from(byDate.values()).sort((a, b) => b.date.localeCompare(a.date));
 
@@ -111,7 +119,7 @@ async function main() {
 
   console.log(
     `Generated ${totalPages} page chunks (${PAGE_SIZE}/page), ${byYear.size} year shards, `
-    + `and search index for ${sorted.length} APOD records in ${OUTPUT_DIR}`
+    + `and search index for ${sorted.length} APOD records (skipped ${skippedInvalid} without valid URL) in ${OUTPUT_DIR}`
   );
 }
 
