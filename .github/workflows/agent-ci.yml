@@ -29,7 +29,7 @@ jobs:
         working-directory: agent
         run: |
           pip install -r requirements.txt
-          pytest
+          python -m pytest
 
       - name: Build Docker image
         working-directory: agent
