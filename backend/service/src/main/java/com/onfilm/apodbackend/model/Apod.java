@@ -3,6 +3,7 @@ package com.onfilm.apodbackend.model;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -12,10 +13,9 @@ import java.time.LocalDate;
 
 /**
  * Represents an Astronomy Picture of the Day (APOD) entry.
- * This entity stores details about a specific APOD, including its date, title,
- * explanation, and various media-related URLs and credits.
  */
 @Entity
+@Table(name = "apod")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -28,12 +28,16 @@ public class Apod {
     private String credit;
     @Column(columnDefinition = "TEXT")
     private String explanation;
+    @Column(columnDefinition = "TEXT")
     private String hdurl;
     @JsonProperty("service_version")
+    @Column(name = "service_version", length = 32)
     private String serviceVersion;
     @Column(columnDefinition = "TEXT")
     private String copyright;
     @JsonProperty("media_type")
+    @Column(name = "media_type", length = 32)
     private String mediaType;
+    @Column(columnDefinition = "TEXT")
     private String url;
 }

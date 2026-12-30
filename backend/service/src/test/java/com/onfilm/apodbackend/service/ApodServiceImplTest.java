@@ -197,8 +197,7 @@ class ApodServiceImplTest {
         Apod apod2 = new Apod();
         apod2.setTitle("Pinwheel Galaxy");
 
-        when(apodRepository.findByTitleContainingIgnoreCaseOrExplanationContainingIgnoreCase(
-                eq(searchTerm), eq(searchTerm), eq(pageable)))
+        when(apodRepository.searchFullText(eq(searchTerm), eq(pageable)))
                 .thenReturn(Arrays.asList(apod1, apod2));
 
         Flux<ApodResponse> result = apodService.searchApods(searchTerm, null, null, null, 20);
@@ -208,8 +207,7 @@ class ApodServiceImplTest {
                 .expectNextMatches(response -> "Pinwheel Galaxy".equals(response.getTitle()))
                 .verifyComplete();
 
-        verify(apodRepository).findByTitleContainingIgnoreCaseOrExplanationContainingIgnoreCase(
-                eq(searchTerm), eq(searchTerm), eq(pageable));
+        verify(apodRepository).searchFullText(eq(searchTerm), eq(pageable));
     }
 
     /**
@@ -223,8 +221,7 @@ class ApodServiceImplTest {
         apod.setDate(LocalDate.of(2023, 1, 1));
         apod.setTitle("Mars Planet");
 
-        when(apodRepository.findByTitleContainingIgnoreCaseOrExplanationContainingIgnoreCase(
-                eq(searchTerm), eq(searchTerm), eq(pageable)))
+        when(apodRepository.searchFullText(eq(searchTerm), eq(pageable)))
                 .thenReturn(List.of(apod));
 
         Flux<ApodResponse> result = apodService.searchApods(searchTerm, "date", "desc", 1, 1);
@@ -233,7 +230,6 @@ class ApodServiceImplTest {
                 .expectNextMatches(response -> "Mars Planet".equals(response.getTitle()))
                 .verifyComplete();
 
-        verify(apodRepository).findByTitleContainingIgnoreCaseOrExplanationContainingIgnoreCase(
-                eq(searchTerm), eq(searchTerm), eq(pageable));
+        verify(apodRepository).searchFullText(eq(searchTerm), eq(pageable));
     }
 }

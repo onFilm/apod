@@ -60,21 +60,19 @@ public class ApodServiceImpl implements ApodService {
     }
 
     /**
-     * Searches for APODs based on a search term and returns a paginated list.
+     * Searches for APODs using PostgreSQL full-text search (supporting multi-word queries).
      *
-     * @param searchTerm The term to search for in APOD titles or explanations.
+     * @param searchTerm The search query.
      * @param sortField  The field to sort by (e.g., "date").
      * @param sortOrder  The sort order (e.g., "asc", "desc").
      * @param offset     The starting index for pagination.
      * @param size       The number of results to return for pagination.
-     * @return A Flux emitting a list of ApodResponse.
+     * @return A Flux emitting matching ApodResponse records.
      */
     @Override
     public Flux<ApodResponse> searchApods(String searchTerm, String sortField, String sortOrder, Integer offset, Integer size) {
         Pageable pageable = buildPageable(sortField, sortOrder, offset, size);
-        return Flux.fromIterable(
-                        apodRepository.findByTitleContainingIgnoreCaseOrExplanationContainingIgnoreCase(
-                                searchTerm, searchTerm, pageable))
+        return Flux.fromIterable(apodRepository.searchFullText(searchTerm, pageable))
                 .map(this::convertToApodResponse);
     }
 
