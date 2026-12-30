@@ -108,6 +108,57 @@ public class ConversationService {
     }
 
     /**
+     * Persists a message in a conversation and bumps {@code updatedAt}.
+     *
+     * @param conversationId Target conversation ID.
+     * @param role           Either {@code "user"} or {@code "assistant"}.
+     * @param content        Message text.
+     * @param apodCardsJson  Optional JSON string representing APOD cards with commentary.
+     * @return Saved {@link ConversationMessage}.
+     */
+    public ConversationMessage addMessage(UUID conversationId, String role, String content, String apodCardsJson) {
+        Instant now = Instant.now();
+        ConversationMessage saved = messageRepository.save(
+                new ConversationMessage(UUID.randomUUID(), conversationId, role, content, apodCardsJson, now)
+        );
+        conversationRepository.findById(conversationId).ifPresent(conv -> {
+            conv.setUpdatedAt(now);
+            conversationRepository.save(conv);
+        });
+        return saved;
+    }
+
+    /**
+     * Updates a conversation's title automatically if it still uses the default placeholder.
+     *
+     * @param conversation   Conversation entity.
+     * @param suggestedTitle Suggested title returned by the agent planner.
+     */
+    public void maybeAutoTitle(Conversation conversation, String suggestedTitle) {
+        if (DEFAULT_TITLE.equals(conversation.getTitle())
+                && suggestedTitle != null && !suggestedTitle.isBlank()) {
+            conversation.setTitle(sanitizeTitle(suggestedTitle, true));
+            conversation.setUpdatedAt(Instant.now());
+            conversationRepository.save(conversation);
+        }
+    }
+
+    /**
+     * Returns recent message history formatted for the stateless agent.
+     *
+     * @param conversationId Conversation ID.
+     * @param maxItems       Maximum number of trailing messages to include.
+     * @return List of {@code {role, content}} maps.
+     */
+    public List<java.util.Map<String, String>> recentHistory(UUID conversationId, int maxItems) {
+        List<ConversationMessage> all = messageRepository.findByConversationIdOrderByCreatedAtAsc(conversationId);
+        int start = Math.max(0, all.size() - maxItems);
+        return all.subList(start, all.size()).stream()
+                .map(m -> java.util.Map.of("role", m.getRole(), "content", m.getContent()))
+                .toList();
+    }
+
+    /**
      * Verifies a conversation exists and belongs to the user.
      *
      * @param userId         Owner user ID.

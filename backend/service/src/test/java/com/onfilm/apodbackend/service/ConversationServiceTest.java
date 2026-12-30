@@ -78,6 +78,16 @@ class ConversationServiceTest {
 
         service.delete(userId, entity.getId());
         verify(conversationRepository).delete(entity);
+
+        when(conversationRepository.findById(entity.getId())).thenReturn(Optional.of(entity));
+        when(messageRepository.save(any(ConversationMessage.class))).thenAnswer(inv -> inv.getArgument(0));
+        service.addMessage(entity.getId(), "user", "question", null);
+        entity.setTitle(ConversationService.DEFAULT_TITLE);
+        service.maybeAutoTitle(entity, "JWST Uranus");
+        assertEquals("JWST Uranus", entity.getTitle());
+        service.maybeAutoTitle(entity, "Should not overwrite");
+        assertEquals("JWST Uranus", entity.getTitle());
+        assertEquals(3, service.recentHistory(entity.getId(), 5).size());
     }
 
     /**
