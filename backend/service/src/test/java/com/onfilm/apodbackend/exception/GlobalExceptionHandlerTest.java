@@ -98,4 +98,14 @@ class GlobalExceptionHandlerTest {
                 new SecurityException("nope"), serverWebExchange);
         assertEquals(HttpStatus.UNAUTHORIZED, res.getStatusCode());
     }
+
+    /**
+     * Tests NoSuchElementException maps to HTTP 404.
+     */
+    @Test
+    void handleNotFound_shouldReturn404() {
+        ResponseEntity<ErrorResponse> res = globalExceptionHandler.handleNotFound(
+                new java.util.NoSuchElementException("missing"), serverWebExchange);
+        assertEquals(HttpStatus.NOT_FOUND, res.getStatusCode());
+    }
 }

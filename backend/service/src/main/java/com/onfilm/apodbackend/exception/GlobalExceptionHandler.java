@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ServerWebExchange;
 
 import java.time.LocalDateTime;
+import java.util.NoSuchElementException;
 
 /**
  * Global exception handler translating domain exceptions to structured HTTP responses.
@@ -49,6 +50,18 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(SecurityException.class)
     public ResponseEntity<ErrorResponse> handleUnauthorized(SecurityException ex, ServerWebExchange exchange) {
         return build(HttpStatus.UNAUTHORIZED, "Unauthorized", ex.getMessage(), exchange);
+    }
+
+    /**
+     * Handles missing resources as HTTP 404.
+     *
+     * @param ex       The thrown exception.
+     * @param exchange Current web exchange.
+     * @return HTTP 404 error payload.
+     */
+    @ExceptionHandler(NoSuchElementException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(NoSuchElementException ex, ServerWebExchange exchange) {
+        return build(HttpStatus.NOT_FOUND, "Not Found", ex.getMessage(), exchange);
     }
 
     /**
