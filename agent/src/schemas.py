@@ -15,6 +15,7 @@ class AgentQueryPlan(BaseModel):
     intent: Literal["search", "recent", "specific_date", "paginated", "clarification_needed"] = "recent"
     params: Dict[str, Any] = Field(default_factory=dict)
     clarification_question: Optional[str] = None
+    suggested_title: Optional[str] = None
 
     @field_validator("params")
     @classmethod
@@ -25,6 +26,40 @@ class AgentQueryPlan(BaseModel):
             date.fromisoformat(str(raw_date))
             value["date"] = str(raw_date)
         return value
+
+
+class HistoryMessage(BaseModel):
+    """Single historical turn supplied by the backend."""
+
+    role: Literal["user", "assistant"]
+    content: str
+
+
+class PlanRequest(BaseModel):
+    """Stateless query-planning payload."""
+
+    query: str = Field(..., min_length=1, max_length=500)
+    history: List[HistoryMessage] = Field(default_factory=list)
+
+
+class SummarizeRecord(BaseModel):
+    """APOD record passed from backend to agent for commentary and summary."""
+
+    date: str
+    title: str = "Unknown"
+    explanation: str = ""
+    url: str = ""
+    hdurl: Optional[str] = None
+    media_type: str = "image"
+    credit: Optional[str] = None
+
+
+class SummarizeRequest(BaseModel):
+    """Stateless summarization payload."""
+
+    query: str = Field(..., min_length=1, max_length=500)
+    history: List[HistoryMessage] = Field(default_factory=list)
+    results: List[SummarizeRecord] = Field(default_factory=list)
 
 
 class ApodItem(BaseModel):
@@ -40,7 +75,7 @@ class ApodItem(BaseModel):
 
 
 class ChatRequest(BaseModel):
-    """Incoming chat message payload for FastAPI."""
+    """Incoming chat message payload for legacy stateful FastAPI endpoint."""
 
     query: str = Field(..., min_length=1, max_length=500)
     session_id: str = Field(default="default", min_length=1, max_length=100)
@@ -48,7 +83,7 @@ class ChatRequest(BaseModel):
 
 
 class ChatResponse(BaseModel):
-    """Outgoing response payload for FastAPI."""
+    """Outgoing response payload for legacy stateful FastAPI endpoint."""
 
     success: bool
     intent: Optional[str] = None

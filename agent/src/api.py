@@ -1,20 +1,22 @@
-"""FastAPI server exposing the APOD AI agent over HTTP."""
+"""FastAPI server exposing stateless planning/SSE and legacy chat endpoints."""
 
 from __future__ import annotations
 
 from typing import Dict
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 
 from .agent import APODAgent
 from .config import settings
-from .schemas import ChatRequest, ChatResponse
+from .schemas import AgentQueryPlan, ChatRequest, ChatResponse, PlanRequest, SummarizeRequest
+from .stateless import plan_query, stream_summary_sse
 
 app = FastAPI(
     title="APOD Agent API",
-    version="1.0.0",
-    description="Natural-language query interface for the APOD backend API.",
+    version="1.1.0",
+    description="Stateless query planner, SSE summarizer, and chat interface for the APOD archive.",
 )
 
 app.add_middleware(
@@ -46,9 +48,31 @@ def health() -> Dict[str, object]:
     }
 
 
+@app.post("/plan", response_model=AgentQueryPlan)
+def plan(request: PlanRequest) -> AgentQueryPlan:
+    """Statelessly translate a user question into a validated backend query plan."""
+    try:
+        return plan_query(request.query, request.history, settings)
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"Planning failed: {exc}") from exc
+
+
+@app.post("/summarize/stream")
+def summarize_stream(request: SummarizeRequest) -> StreamingResponse:
+    """Stream per-image commentary + narrative summary over Server-Sent Events."""
+    return StreamingResponse(
+        stream_summary_sse(request.query, request.history, request.results, settings),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
 @app.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest) -> ChatResponse:
-    """Process a natural-language APOD query."""
+    """Process a natural-language APOD query (legacy stateful endpoint)."""
     agent = _get_agent(request.session_id)
     result = agent.query(request.query, use_memory=request.use_memory)
     return ChatResponse(**result)
@@ -56,7 +80,7 @@ def chat(request: ChatRequest) -> ChatResponse:
 
 @app.post("/chat/reset")
 def reset_chat(session_id: str = "default") -> Dict[str, str]:
-    """Clear conversation memory for a given session."""
+    """Clear conversation memory for a given legacy session."""
     agent = _sessions.get(session_id)
     if agent is not None:
         agent.clear_history()
