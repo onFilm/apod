@@ -11,6 +11,7 @@ import { Observable } from 'rxjs';
 import { selectFullRecordImageLoading } from '../../store/apod.reducer';
 import { ApodData } from '../../types/apod.interface';
 import { getVideoRenderMode, VideoRenderMode } from '../../shared/media.util';
+import { FavoritesService } from '../../service/favorites.service';
 
 @Component({
     selector: 'app-fullrecord',
@@ -42,7 +43,8 @@ export class FullrecordComponent {
     private apodService: ApodDataService, 
     private _sanitizer: DomSanitizer,
     private router: Router,
-    private store: Store
+    private store: Store,
+    private favoritesService: FavoritesService
   ) {
     this.imageLoaded$ = this.store.select(selectFullRecordImageLoading);
   }
@@ -83,11 +85,11 @@ export class FullrecordComponent {
   }
 
   likeImage(date: string) {
-    this.store.dispatch(apodActions["[APOD]Like"]({ date }));
+    this.favoritesService.like(date);
   }
 
   unLikeImage(date: string) {
-    this.store.dispatch(apodActions["[APOD]Unlike"]({ date }));
+    this.favoritesService.unlike(date);
   }
 
   clickPagination(type: string) {

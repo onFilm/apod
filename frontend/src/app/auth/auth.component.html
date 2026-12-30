@@ -1,0 +1,41 @@
+<div class="auth-page">
+  <div class="ui raised segment auth-card">
+    <h2 class="ui center aligned header gradient-text">Astronomy Picture Of The Day</h2>
+    <div class="ui two item menu">
+      <a class="item" [class.active]="mode === 'login'" (click)="switchMode('login')">Sign In</a>
+      <a class="item" [class.active]="mode === 'signup'" (click)="switchMode('signup')">Create Account</a>
+    </div>
+
+    <div class="ui negative message" *ngIf="error">{{ error }}</div>
+
+    <form class="ui form" (ngSubmit)="submit()">
+      <div class="field">
+        <label for="auth-email">Email</label>
+        <input
+          id="auth-email"
+          name="email"
+          type="email"
+          [(ngModel)]="email"
+          placeholder="you@example.com"
+          autocomplete="email"
+          required
+        />
+      </div>
+      <div class="field">
+        <label for="auth-password">Password</label>
+        <input
+          id="auth-password"
+          name="password"
+          type="password"
+          [(ngModel)]="password"
+          placeholder="At least 6 characters"
+          autocomplete="current-password"
+          required
+        />
+      </div>
+      <button class="ui fluid primary button" type="submit" [class.loading]="submitting" [disabled]="submitting">
+        {{ mode === 'login' ? 'Sign In' : 'Create Account' }}
+      </button>
+    </form>
+  </div>
+</div>

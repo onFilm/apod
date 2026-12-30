@@ -1,11 +1,18 @@
 <div class="ui container">
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
-        <h2 id="title" class="light gradient-text" [ngClass]="isMobile ? 'mobile': ''" style="margin: 0;">
-            <a href="#" class="hidden-link">Astronomy Picture Of The Day</a></h2>
-        <button class="large ui icon circular button red">
-            <i class="heart icon"></i> &nbsp;
-            {{ totalLikedImages$ | async}}
-        </button>
+  <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; margin-bottom: 1rem; flex-wrap: wrap;">
+    <h2 id="title" class="light gradient-text" [ngClass]="isMobile ? 'mobile' : ''" style="margin: 0;">
+      <a routerLink="/" class="hidden-link">Astronomy Picture Of The Day</a>
+    </h2>
+    <div style="display: flex; align-items: center; gap: 0.5rem;">
+      <button class="large ui icon circular button red" type="button" title="Liked images">
+        <i class="heart icon"></i> &nbsp;
+        {{ totalLikedImages$ | async }}
+      </button>
+      <ng-container *ngIf="authService.enabled && authService.user() as currentUser">
+        <span *ngIf="!isMobile" style="color: #666; font-size: 0.9rem;">{{ currentUser.email }}</span>
+        <button class="ui basic small button" type="button" (click)="logout()">Sign Out</button>
+      </ng-container>
     </div>
-    <app-search *ngIf="searchBox" (search)="handleSearch($event)"></app-search>
+  </div>
+  <app-search *ngIf="searchBox" (search)="handleSearch($event)"></app-search>
 </div>

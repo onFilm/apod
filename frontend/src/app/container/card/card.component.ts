@@ -3,10 +3,10 @@ import { Component, Input, OnInit } from '@angular/core';
 import { DomSanitizer } from '@angular/platform-browser';
 import { RouterModule } from '@angular/router';
 import { Store } from '@ngrx/store';
-import { apodActions } from '../../store/apod.action';
 import { Observable } from 'rxjs';
 import { isDateLiked } from '../../store/apod.selector';
 import { getVideoRenderMode, VideoRenderMode } from '../../shared/media.util';
+import { FavoritesService } from '../../service/favorites.service';
 
 @Component({
   selector: 'app-card',
@@ -26,7 +26,11 @@ export class CardComponent implements OnInit {
   @Input() color: string = '';
   isLiked$!: Observable<boolean>;
 
-  constructor(private _sanitizer: DomSanitizer, private store: Store) {}
+  constructor(
+    private _sanitizer: DomSanitizer,
+    private store: Store,
+    private favoritesService: FavoritesService
+  ) {}
 
   ngOnInit() {
     this.isLiked$ = this.store.select(isDateLiked(this.date));
@@ -49,10 +53,10 @@ export class CardComponent implements OnInit {
   }
 
   likeImage(date: string) {
-    this.store.dispatch(apodActions["[APOD]Like"]({ date }));
+    this.favoritesService.like(date);
   }
 
   unLikeImage(date: string) {
-    this.store.dispatch(apodActions["[APOD]Unlike"]({ date }));
+    this.favoritesService.unlike(date);
   }
 }
