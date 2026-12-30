@@ -2,7 +2,7 @@ package com.onfilm.apodbackend.filter;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.onfilm.apodbackend.service.SessionService;
+import com.onfilm.apodbackend.service.JwtService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.annotation.Order;
 import org.springframework.core.io.buffer.DataBuffer;
@@ -20,18 +20,28 @@ import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
 
 /**
- * Web filter that validates the {@code session-id} cookie on protected routes while
- * allowing public auth, health check, and OpenAPI/Swagger endpoints.
+ * Web filter validating the {@code access_token} HttpOnly JWT cookie on protected routes
+ * while allowlisting auth, actuator health, and OpenAPI/Swagger routes.
  */
 @Component
 @Slf4j
 @Order(1)
 public class CookieAuthFilter implements WebFilter {
 
+    /** Cookie name carrying the signed JWT access token. */
+    public static final String ACCESS_TOKEN_COOKIE = "access_token";
+
+    /** Exchange attribute storing the authenticated {@link UUID} user ID. */
+    public static final String USER_ID_ATTR = "authenticatedUserId";
+
     private static final List<String> PUBLIC_PATHS = List.of(
-            "/api/v1/authenticate",
+            "/api/v1/auth/signup",
+            "/api/v1/auth/login",
+            "/api/v1/auth/logout",
             "/actuator/health",
             "/actuator/info",
             "/swagger-ui.html",
@@ -46,21 +56,21 @@ public class CookieAuthFilter implements WebFilter {
     );
 
     private final ObjectMapper objectMapper;
-    private final SessionService sessionService;
+    private final JwtService jwtService;
 
     /**
      * Constructs a new {@code CookieAuthFilter}.
      *
-     * @param objectMapper   The {@link ObjectMapper} used for JSON error responses.
-     * @param sessionService The {@link SessionService} used to validate sessions.
+     * @param objectMapper The {@link ObjectMapper} used for JSON error responses.
+     * @param jwtService   The {@link JwtService} used to verify JWT access tokens.
      */
-    public CookieAuthFilter(ObjectMapper objectMapper, SessionService sessionService) {
+    public CookieAuthFilter(ObjectMapper objectMapper, JwtService jwtService) {
         this.objectMapper = objectMapper;
-        this.sessionService = sessionService;
+        this.jwtService = jwtService;
     }
 
     /**
-     * Intercepts requests and enforces cookie-based authentication on non-public routes.
+     * Intercepts requests and enforces JWT cookie authentication on non-public routes.
      *
      * @param exchange The current {@link ServerWebExchange}.
      * @param chain    The {@link WebFilterChain}.
@@ -76,20 +86,24 @@ public class CookieAuthFilter implements WebFilter {
             return chain.filter(exchange);
         }
 
-        HttpCookie sessionCookie = request.getCookies().getFirst("session-id");
-        if (sessionCookie != null && sessionService.isValidSession(sessionCookie.getValue())) {
-            return chain.filter(exchange);
+        HttpCookie cookie = request.getCookies().getFirst(ACCESS_TOKEN_COOKIE);
+        if (cookie != null) {
+            Optional<UUID> userId = jwtService.parseUserId(cookie.getValue());
+            if (userId.isPresent()) {
+                exchange.getAttributes().put(USER_ID_ATTR, userId.get());
+                return chain.filter(exchange);
+            }
         }
 
-        log.warn("CookieAuthFilter: No valid session-id cookie found for {}. Rejecting request.", path);
+        log.warn("CookieAuthFilter: Missing or invalid access_token cookie for {}.", path);
         return writeErrorResponse(exchange.getResponse());
     }
 
     /**
-     * Checks whether the requested path is publicly accessible without a session cookie.
+     * Checks whether the requested path is publicly accessible without authentication.
      *
      * @param path Request URI path.
-     * @return {@code true} if the path is allowlisted, otherwise {@code false}.
+     * @return {@code true} if the path is allowlisted.
      */
     private boolean isPublicPath(String path) {
         if (PUBLIC_PATHS.contains(path)) {
@@ -102,7 +116,7 @@ public class CookieAuthFilter implements WebFilter {
      * Writes an HTTP 401 JSON error response.
      *
      * @param response The HTTP response.
-     * @return A {@link Mono} completing once the response body is written.
+     * @return A {@link Mono} completing once written.
      */
     private Mono<Void> writeErrorResponse(ServerHttpResponse response) {
         response.setStatusCode(HttpStatus.UNAUTHORIZED);
@@ -110,7 +124,7 @@ public class CookieAuthFilter implements WebFilter {
 
         Map<String, String> errorDetails = Map.of(
                 "error", "Unauthorized",
-                "message", "A valid session-id cookie is required to access this endpoint."
+                "message", "A valid access_token cookie is required to access this endpoint."
         );
 
         try {

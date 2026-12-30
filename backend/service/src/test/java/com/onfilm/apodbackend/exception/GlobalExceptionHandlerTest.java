@@ -68,4 +68,34 @@ class GlobalExceptionHandlerTest {
         assertEquals("Something went wrong", responseEntity.getBody().getMessage());
         assertEquals("/test-path", responseEntity.getBody().getPath());
     }
+
+    /**
+     * Tests IllegalArgumentException maps to HTTP 400.
+     */
+    @Test
+    void handleBadRequest_shouldReturn400() {
+        ResponseEntity<ErrorResponse> res = globalExceptionHandler.handleBadRequest(
+                new IllegalArgumentException("bad"), serverWebExchange);
+        assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
+    }
+
+    /**
+     * Tests IllegalStateException maps to HTTP 409.
+     */
+    @Test
+    void handleConflict_shouldReturn409() {
+        ResponseEntity<ErrorResponse> res = globalExceptionHandler.handleConflict(
+                new IllegalStateException("dup"), serverWebExchange);
+        assertEquals(HttpStatus.CONFLICT, res.getStatusCode());
+    }
+
+    /**
+     * Tests SecurityException maps to HTTP 401.
+     */
+    @Test
+    void handleUnauthorized_shouldReturn401() {
+        ResponseEntity<ErrorResponse> res = globalExceptionHandler.handleUnauthorized(
+                new SecurityException("nope"), serverWebExchange);
+        assertEquals(HttpStatus.UNAUTHORIZED, res.getStatusCode());
+    }
 }

@@ -6,50 +6,92 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ServerWebExchange;
+
 import java.time.LocalDateTime;
 
 /**
- * Global exception handler for the application.
- * This class catches exceptions thrown by controllers and provides appropriate error responses.
+ * Global exception handler translating domain exceptions to structured HTTP responses.
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     /**
-     * Handles exceptions specifically related to NASA API calls.
+     * Handles validation errors as HTTP 400.
      *
-     * @param ex The NasaApiCallException that was thrown.
-     * @param exchange The current server web exchange.
-     * @return A ResponseEntity containing an ErrorResponse with details about the exception.
+     * @param ex       The thrown exception.
+     * @param exchange Current web exchange.
+     * @return HTTP 400 error payload.
      */
-    @ExceptionHandler(NasaApiCallException.class)
-    public ResponseEntity<ErrorResponse> handleNasaApiCallException(NasaApiCallException ex, ServerWebExchange exchange) {
-        ErrorResponse errorResponse = new ErrorResponse(
-                LocalDateTime.now(),
-                HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                "NASA API Error",
-                ex.getMessage(),
-                exchange.getRequest().getPath().value()
-        );
-        return new ResponseEntity<>(errorResponse, HttpStatus.INTERNAL_SERVER_ERROR);
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleBadRequest(IllegalArgumentException ex, ServerWebExchange exchange) {
+        return build(HttpStatus.BAD_REQUEST, "Bad Request", ex.getMessage(), exchange);
     }
 
     /**
-     * Handles generic exceptions not specifically caught by other handlers.
+     * Handles conflict errors (e.g., duplicate email) as HTTP 409.
      *
-     * @param ex The Exception that was thrown.
-     * @param exchange The current server web exchange.
-     * @return A ResponseEntity containing an ErrorResponse with details about the exception.
+     * @param ex       The thrown exception.
+     * @param exchange Current web exchange.
+     * @return HTTP 409 error payload.
+     */
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<ErrorResponse> handleConflict(IllegalStateException ex, ServerWebExchange exchange) {
+        return build(HttpStatus.CONFLICT, "Conflict", ex.getMessage(), exchange);
+    }
+
+    /**
+     * Handles authentication errors as HTTP 401.
+     *
+     * @param ex       The thrown exception.
+     * @param exchange Current web exchange.
+     * @return HTTP 401 error payload.
+     */
+    @ExceptionHandler(SecurityException.class)
+    public ResponseEntity<ErrorResponse> handleUnauthorized(SecurityException ex, ServerWebExchange exchange) {
+        return build(HttpStatus.UNAUTHORIZED, "Unauthorized", ex.getMessage(), exchange);
+    }
+
+    /**
+     * Handles NASA API failures as HTTP 500.
+     *
+     * @param ex       The thrown exception.
+     * @param exchange Current web exchange.
+     * @return HTTP 500 error payload.
+     */
+    @ExceptionHandler(NasaApiCallException.class)
+    public ResponseEntity<ErrorResponse> handleNasaApiCallException(NasaApiCallException ex, ServerWebExchange exchange) {
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "NASA API Error", ex.getMessage(), exchange);
+    }
+
+    /**
+     * Handles unexpected exceptions as HTTP 500.
+     *
+     * @param ex       The thrown exception.
+     * @param exchange Current web exchange.
+     * @return HTTP 500 error payload.
      */
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGenericException(Exception ex, ServerWebExchange exchange) {
-        ErrorResponse errorResponse = new ErrorResponse(
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, "Internal Server Error", ex.getMessage(), exchange);
+    }
+
+    /**
+     * Builds a standardized {@link ErrorResponse}.
+     *
+     * @param status   HTTP status.
+     * @param error    Short error label.
+     * @param message  Detail message.
+     * @param exchange Current web exchange.
+     * @return Response entity containing the error body.
+     */
+    private ResponseEntity<ErrorResponse> build(HttpStatus status, String error, String message, ServerWebExchange exchange) {
+        ErrorResponse body = new ErrorResponse(
                 LocalDateTime.now(),
-                HttpStatus.INTERNAL_SERVER_ERROR.value(),
-                "Internal Server Error",
-                ex.getMessage(),
+                status.value(),
+                error,
+                message,
                 exchange.getRequest().getPath().value()
         );
-        return new ResponseEntity<>(errorResponse, HttpStatus.INTERNAL_SERVER_ERROR);
+        return new ResponseEntity<>(body, status);
     }
 }

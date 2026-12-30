@@ -4,6 +4,7 @@ import com.onfilm.apodbackend.config.JacksonConfig;
 import com.onfilm.apodbackend.dto.ApodResponse;
 import com.onfilm.apodbackend.filter.CookieAuthFilter;
 import com.onfilm.apodbackend.service.ApodService;
+import com.onfilm.apodbackend.service.JwtService;
 import com.onfilm.apodbackend.service.SessionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,10 +44,13 @@ class ApodControllerTest {
     @MockBean
     private SessionService sessionService;
 
+    @MockBean
+    private JwtService jwtService;
+
     @BeforeEach
     void setUp() {
-        // Mock the session service to always return a valid session
         when(sessionService.isValidSession(anyString())).thenReturn(true);
+        when(jwtService.parseUserId(anyString())).thenReturn(java.util.Optional.of(java.util.UUID.randomUUID()));
 
         // Set default mock behaviors for the APOD service
         when(apodService.getApod(any(LocalDate.class))).thenReturn(Mono.empty());
@@ -63,6 +67,7 @@ class ApodControllerTest {
 
         webTestClient.get()
                 .uri("/api/v1/authenticate")
+                .cookie("access_token", "valid-jwt")
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().valueMatches("Set-Cookie", ".*session-id=test-session-id.*")
@@ -79,6 +84,7 @@ class ApodControllerTest {
     void invalidate_shouldClearSessionCookie() {
         webTestClient.post()
                 .uri("/api/v1/invalidate")
+                .cookie("access_token", "valid-jwt")
                 .cookie("session-id", "test-session-id")
                 .exchange()
                 .expectStatus().isOk()
@@ -122,7 +128,7 @@ class ApodControllerTest {
 
         webTestClient.get()
                 .uri("/api/v1/apod?date=2023-10-01")
-                .cookie("session-id", "valid-session")
+                .cookie("access_token", "valid-jwt")
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -144,7 +150,7 @@ class ApodControllerTest {
 
         webTestClient.get()
                 .uri("/api/v1/apod")
-                .cookie("session-id", "valid-session")
+                .cookie("access_token", "valid-jwt")
                 .exchange()
                 .expectStatus().isOk()
                 .expectBody()
@@ -162,7 +168,7 @@ class ApodControllerTest {
 
         webTestClient.get()
                 .uri("/api/v1/apod?date=2023-10-01")
-                .cookie("session-id", "valid-session")
+                .cookie("access_token", "valid-jwt")
                 .exchange()
                 .expectStatus().is5xxServerError();
     }
@@ -184,7 +190,7 @@ class ApodControllerTest {
 
         webTestClient.get()
                 .uri("/api/v1/apods")
-                .cookie("session-id", "valid-session")
+                .cookie("access_token", "valid-jwt")
                 .exchange()
                 .expectStatus().isOk()
                 .expectBodyList(ApodResponse.class)
@@ -209,7 +215,7 @@ class ApodControllerTest {
 
         webTestClient.get()
                 .uri("/api/v1/apods?_sort=date&_order=asc")
-                .cookie("session-id", "valid-session")
+                .cookie("access_token", "valid-jwt")
                 .exchange()
                 .expectStatus().isOk()
                 .expectBodyList(ApodResponse.class)
@@ -234,7 +240,7 @@ class ApodControllerTest {
 
         webTestClient.get()
                 .uri("/api/v1/apods?_offset=1")
-                .cookie("session-id", "valid-session")
+                .cookie("access_token", "valid-jwt")
                 .exchange()
                 .expectStatus().isOk()
                 .expectBodyList(ApodResponse.class)
@@ -259,7 +265,7 @@ class ApodControllerTest {
 
         webTestClient.get()
                 .uri("/api/v1/apods?_size=1")
-                .cookie("session-id", "valid-session")
+                .cookie("access_token", "valid-jwt")
                 .exchange()
                 .expectStatus().isOk()
                 .expectBodyList(ApodResponse.class)
@@ -284,7 +290,7 @@ class ApodControllerTest {
 
         webTestClient.get()
                 .uri("/api/v1/apods?_offset=1&_size=1")
-                .cookie("session-id", "valid-session")
+                .cookie("access_token", "valid-jwt")
                 .exchange()
                 .expectStatus().isOk()
                 .expectBodyList(ApodResponse.class)
@@ -309,7 +315,7 @@ class ApodControllerTest {
 
         webTestClient.get()
                 .uri("/api/v1/apods?_sort=date&_order=desc&_offset=1&_size=1")
-                .cookie("session-id", "valid-session")
+                .cookie("access_token", "valid-jwt")
                 .exchange()
                 .expectStatus().isOk()
                 .expectBodyList(ApodResponse.class)
@@ -326,7 +332,7 @@ class ApodControllerTest {
 
         webTestClient.get()
                 .uri("/api/v1/apods")
-                .cookie("session-id", "valid-session")
+                .cookie("access_token", "valid-jwt")
                 .exchange()
                 .expectStatus().is5xxServerError();
     }
@@ -348,7 +354,7 @@ class ApodControllerTest {
 
         webTestClient.get()
                 .uri("/api/v1/apods?q=Mars&_size=20")
-                .cookie("session-id", "valid-session")
+                .cookie("access_token", "valid-jwt")
                 .exchange()
                 .expectStatus().isOk()
                 .expectBodyList(ApodResponse.class)
@@ -373,7 +379,7 @@ class ApodControllerTest {
 
         webTestClient.get()
                 .uri("/api/v1/apods?q=Mars&_sort=date&_order=asc&_offset=0&_size=2")
-                .cookie("session-id", "valid-session")
+                .cookie("access_token", "valid-jwt")
                 .exchange()
                 .expectStatus().isOk()
                 .expectBodyList(ApodResponse.class)
@@ -390,7 +396,7 @@ class ApodControllerTest {
 
         webTestClient.get()
                 .uri("/api/v1/apods?q=Mars&_size=20")
-                .cookie("session-id", "valid-session")
+                .cookie("access_token", "valid-jwt")
                 .exchange()
                 .expectStatus().is5xxServerError();
     }
