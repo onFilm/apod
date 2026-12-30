@@ -1,4 +1,22 @@
-<div class="ui fluid huge icon input">
-    <input type="text" placeholder="Search..." (change)="captureText($event)" #searchTerm>
-    <i class="inverted circular search link icon" (click)="searchQuery()"></i>
+<div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+  <div class="ui buttons" *ngIf="agentChatEnabled">
+    <button type="button" class="ui button" [class.active]="mode === 'search'" [class.primary]="mode === 'search'" (click)="setMode('search')">
+      Search
+    </button>
+    <button type="button" class="ui button" [class.active]="mode === 'ai'" [class.primary]="mode === 'ai'" (click)="setMode('ai')">
+      <i class="magic icon"></i> Ask AI
+    </button>
+  </div>
+  <form style="flex: 1; min-width: 220px;" (ngSubmit)="searchQuery()">
+    <div class="ui fluid huge icon input">
+      <input
+        type="text"
+        name="searchTerm"
+        [(ngModel)]="searchTerm"
+        [placeholder]="mode === 'ai' ? 'Ask AI about space, dates, or nebulae...' : 'Search APOD archive...'"
+        (change)="captureText($event)"
+      />
+      <i class="inverted circular search link icon" (click)="searchQuery()"></i>
+    </div>
+  </form>
 </div>

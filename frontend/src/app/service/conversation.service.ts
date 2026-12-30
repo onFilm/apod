@@ -32,6 +32,14 @@ export interface ConversationDetail extends ConversationSummary {
   messages: ConversationMessage[];
 }
 
+export interface StreamCallbacks {
+  onTitle?: (title: string) => void;
+  onResults?: (cards: AskApodCard[]) => void;
+  onDelta?: (text: string) => void;
+  onDone?: (summary: string) => void;
+  onError?: (message: string) => void;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -58,5 +66,65 @@ export class ConversationService {
 
   delete(id: string): Observable<void> {
     return this.http.delete<void>(`${this.baseUrl}/${id}`);
+  }
+
+  async streamMessage(id: string, content: string, callbacks: StreamCallbacks): Promise<void> {
+    const response = await fetch(`${this.baseUrl}/${id}/messages`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream'
+      },
+      body: JSON.stringify({ content })
+    });
+
+    if (!response.ok || !response.body) {
+      callbacks.onError?.(`Request failed (HTTP ${response.status}).`);
+      return;
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) {
+        break;
+      }
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split('\n\n');
+      buffer = blocks.pop() || '';
+
+      for (const block of blocks) {
+        let eventName = 'message';
+        const dataLines: string[] = [];
+        for (const line of block.split('\n')) {
+          if (line.startsWith('event:')) {
+            eventName = line.slice(6).trim();
+          } else if (line.startsWith('data:')) {
+            dataLines.push(line.slice(5).trim());
+          }
+        }
+        if (dataLines.length === 0) {
+          continue;
+        }
+        try {
+          const payload = JSON.parse(dataLines.join('\n'));
+          if (eventName === 'title' && payload.title) {
+            callbacks.onTitle?.(payload.title);
+          } else if (eventName === 'results' && Array.isArray(payload.cards)) {
+            callbacks.onResults?.(payload.cards);
+          } else if (eventName === 'delta' && typeof payload.text === 'string') {
+            callbacks.onDelta?.(payload.text);
+          } else if (eventName === 'done') {
+            callbacks.onDone?.(payload.summary || '');
+          }
+        } catch {
+          // Ignore malformed keep-alive or partial chunk
+        }
+      }
+    }
   }
 }

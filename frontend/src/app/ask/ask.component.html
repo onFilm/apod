@@ -49,7 +49,6 @@
 
   <main class="ui segment ask-main">
     <div class="ui negative message" *ngIf="error">{{ error }}</div>
-    <div class="ui info message" *ngIf="notice">{{ notice }}</div>
 
     <div class="ask-header" *ngIf="active">
       <h3>{{ active.title }}</h3>
@@ -86,9 +85,12 @@
           type="text"
           name="prompt"
           [(ngModel)]="prompt"
+          [disabled]="streaming"
           placeholder="Ask about nebulae, eclipses, or a specific date..."
         />
-        <button class="ui primary button" type="submit" [disabled]="!prompt.trim()">Send</button>
+        <button class="ui primary button" type="submit" [class.loading]="streaming" [disabled]="!prompt.trim() || streaming">
+          Send
+        </button>
       </div>
     </form>
   </main>

@@ -1,21 +1,27 @@
-import { AsyncPipe } from '@angular/common';
 import { Component, EventEmitter, Output } from '@angular/core';
-import { Store } from '@ngrx/store';
-import { selectTotalLikedImages } from '../store/apod.reducer';
-import { Observable } from 'rxjs';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
+import { environment } from '../../environments/environment';
 
 @Component({
   selector: 'app-search',
   standalone: true,
-  imports: [AsyncPipe],
+  imports: [CommonModule, FormsModule],
   templateUrl: './search.component.html',
   styleUrl: './search.component.css'
 })
 export class SearchComponent {
-  searchTerm = "";
   @Output() search = new EventEmitter<string>();
-  
-  constructor() {
+
+  readonly agentChatEnabled = environment.features.agentChat;
+  mode: 'search' | 'ai' = 'search';
+  searchTerm = '';
+
+  constructor(private router: Router) {}
+
+  setMode(mode: 'search' | 'ai') {
+    this.mode = mode;
   }
 
   captureText(event: Event) {
@@ -24,6 +30,11 @@ export class SearchComponent {
   }
 
   searchQuery() {
+    const trimmed = this.searchTerm.trim();
+    if (this.mode === 'ai' && this.agentChatEnabled && trimmed) {
+      this.router.navigate(['/ask'], { queryParams: { q: trimmed } });
+      return;
+    }
     this.search.emit(this.searchTerm);
   }
 }
