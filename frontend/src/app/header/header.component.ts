@@ -8,6 +8,7 @@ import { Observable, Subscription } from 'rxjs';
 import { ResizeService } from '../service/resize.service';
 import { AuthService } from '../service/auth.service';
 import { FavoritesService } from '../service/favorites.service';
+import { environment } from '../../environments/environment';
 
 @Component({
   selector: 'app-header',
@@ -22,6 +23,7 @@ export class HeaderComponent implements OnInit, OnDestroy {
 
   totalLikedImages$: Observable<number>;
   isMobile: boolean = false;
+  readonly agentChatEnabled: boolean = environment.features.agentChat;
   private resizeSubscription!: Subscription;
 
   constructor(

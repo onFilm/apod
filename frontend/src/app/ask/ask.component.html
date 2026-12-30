@@ -1,0 +1,95 @@
+<app-header [searchBox]="false"></app-header>
+
+<div class="ui container ask-shell">
+  <aside class="ui segment ask-sidebar">
+    <button class="ui fluid primary button" type="button" (click)="newConversation()">
+      <i class="plus icon"></i> New chat
+    </button>
+
+    <div class="ui active inline mini loader" *ngIf="loadingList" style="margin-top: 1rem;"></div>
+
+    <div class="ask-conv-list" *ngIf="!loadingList">
+      <div
+        class="ask-conv-item"
+        *ngFor="let item of conversations"
+        [class.active]="active?.id === item.id"
+        (click)="selectConversation(item.id)"
+      >
+        <ng-container *ngIf="editingId !== item.id; else editTemplate">
+          <span class="ask-conv-title" [title]="item.title">{{ item.title }}</span>
+          <span class="ask-conv-actions">
+            <button type="button" class="mini ui icon basic button" title="Rename" (click)="startRename(item, $event)">
+              <i class="edit icon"></i>
+            </button>
+            <button type="button" class="mini ui icon basic red button" title="Delete" (click)="deleteConversation(item, $event)">
+              <i class="trash icon"></i>
+            </button>
+          </span>
+        </ng-container>
+        <ng-template #editTemplate>
+          <input
+            class="ask-rename-input"
+            type="text"
+            [(ngModel)]="editingTitle"
+            (click)="$event.stopPropagation()"
+            (keyup.enter)="saveRename(item, $event)"
+            (keyup.escape)="cancelRename($event)"
+          />
+          <button type="button" class="mini ui icon positive button" (click)="saveRename(item, $event)">
+            <i class="check icon"></i>
+          </button>
+          <button type="button" class="mini ui icon basic button" (click)="cancelRename($event)">
+            <i class="close icon"></i>
+          </button>
+        </ng-template>
+      </div>
+      <p class="ask-empty-hint" *ngIf="conversations.length === 0">No conversations yet. Click <strong>New chat</strong> to start.</p>
+    </div>
+  </aside>
+
+  <main class="ui segment ask-main">
+    <div class="ui negative message" *ngIf="error">{{ error }}</div>
+    <div class="ui info message" *ngIf="notice">{{ notice }}</div>
+
+    <div class="ask-header" *ngIf="active">
+      <h3>{{ active.title }}</h3>
+      <a class="ui small basic button" routerLink="/">Back to gallery</a>
+    </div>
+
+    <div class="ask-messages" *ngIf="active && !loadingDetail">
+      <div class="ask-empty-hint" *ngIf="active.messages.length === 0">
+        Ask anything about NASA's Astronomy Picture of the Day archive.
+      </div>
+      <div class="ask-message" *ngFor="let msg of active.messages" [ngClass]="msg.role">
+        <div class="ask-role">{{ msg.role === 'user' ? 'You' : 'APOD AI' }}</div>
+        <div class="ask-content">{{ msg.content }}</div>
+        <div class="ask-cards" *ngIf="msg.apodCards?.length">
+          <div class="ui card ask-apod-card" *ngFor="let card of msg.apodCards">
+            <img *ngIf="card.media_type === 'image'" [src]="card.url" [alt]="card.title" loading="lazy" referrerpolicy="no-referrer" />
+            <div class="content">
+              <a class="header" [routerLink]="['/fr']" [queryParams]="{ date: card.date }">{{ card.title }}</a>
+              <div class="meta">{{ card.date }}</div>
+              <div class="description" *ngIf="card.commentary">{{ card.commentary }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="ask-empty-hint" *ngIf="!active && !loadingDetail">
+      Select a conversation or start a new chat.
+    </div>
+
+    <form class="ask-composer" (ngSubmit)="onSubmitPrompt()">
+      <div class="ui fluid action input">
+        <input
+          type="text"
+          name="prompt"
+          [(ngModel)]="prompt"
+          placeholder="Ask about nebulae, eclipses, or a specific date..."
+        />
+        <button class="ui primary button" type="submit" [disabled]="!prompt.trim()">Send</button>
+      </div>
+    </form>
+  </main>
+</div>

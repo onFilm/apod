@@ -4,6 +4,9 @@
       <a routerLink="/" class="hidden-link">Astronomy Picture Of The Day</a>
     </h2>
     <div style="display: flex; align-items: center; gap: 0.5rem;">
+      <a *ngIf="agentChatEnabled" routerLink="/ask" class="ui primary small button">
+        <i class="magic icon"></i> Ask AI
+      </a>
       <button class="large ui icon circular button red" type="button" title="Liked images">
         <i class="heart icon"></i> &nbsp;
         {{ totalLikedImages$ | async }}
