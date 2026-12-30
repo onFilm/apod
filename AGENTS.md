@@ -26,7 +26,7 @@ Simple guide for AI coding agents working in the `apod` monorepo.
    - Default page size is `6` (0-indexed pages / offsets).
 4. **Agent conventions**:
    - Dates sent to `/api/v1/apod` must be ISO `YYYY-MM-DD`.
-   - Read all config (`API_BASE`, `OLLAMA_BASE_URL`, `OLLAMA_MODEL`, `AGENT_TIMEOUT_SECONDS`) from `src/config.py`.
+   - Read all config (`API_BASE`, `LLM_PROVIDER`, `GEMINI_*`, `OPENAI_*`, `OLLAMA_*`, `AGENT_TIMEOUT_SECONDS`) from `src/config.py`, and create models through `src/llm.py`.
    - Unit tests must mock HTTP and LLM calls (never require a live backend or Ollama).
 5. **Data**:
    - Single canonical dataset: `backend/service/src/main/resources/apod_data.json`.

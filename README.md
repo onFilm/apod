@@ -23,7 +23,26 @@ Services:
 To run Ollama inside Docker instead of using your host Ollama:
 
 ```bash
-docker compose --profile with-ollama up --build
+LLM_PROVIDER=ollama OLLAMA_BASE_URL=http://ollama:11434 OLLAMA_MODEL=llama3.2:1b \
+  docker compose --profile with-ollama up -d
+docker compose exec ollama ollama pull llama3.2:1b
+```
+
+### Switching Agent LLM Provider
+
+Set these in a root `.env` file (gitignored) — see `agent/.env.example`:
+
+```env
+# Gemini (Google AI Studio)
+LLM_PROVIDER=gemini
+GEMINI_API_KEY=your-key
+GEMINI_MODEL=gemini-3.5-flash-lite
+
+# Or OpenAI-compatible (OpenAI, Groq, OpenRouter, vLLM, etc.)
+# LLM_PROVIDER=openai
+# OPENAI_API_KEY=your-key
+# OPENAI_MODEL=gpt-4o-mini
+# OPENAI_BASE_URL=https://api.groq.com/openai/v1
 ```
 
 ## GitHub Pages (Static Mode)

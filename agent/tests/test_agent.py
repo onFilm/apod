@@ -98,3 +98,41 @@ def test_format_results_truncates_long_explanation():
     assert len(items) == 1
     assert items[0].explanation.endswith("...")
     assert len(items[0].explanation) == 203
+
+
+def test_build_chain_formats_system_prompt_without_key_error():
+    from src.agent import build_chain
+
+    chain = build_chain(_settings())
+    prompt_step = chain.first
+    messages = prompt_step.invoke({"user_query": "show 3 recent APODs", "history": []}).to_messages()
+    assert len(messages) == 2
+    assert "_size: 6" in messages[0].content
+    assert '"endpoint": "apod" or "apods"' in messages[0].content
+
+
+def test_create_chat_model_validates_keys_and_provider():
+    from src.llm import create_chat_model
+
+    with pytest.raises(ValueError, match="GEMINI_API_KEY"):
+        create_chat_model(AgentSettings(llm_provider="gemini", gemini_api_key=""))
+
+    with pytest.raises(ValueError, match="OPENAI_API_KEY"):
+        create_chat_model(AgentSettings(llm_provider="openai", openai_api_key=""))
+
+    with pytest.raises(ValueError, match="Unsupported LLM_PROVIDER"):
+        create_chat_model(AgentSettings(llm_provider="unknown"))
+
+
+def test_active_model_and_configured_flags():
+    gemini = AgentSettings(llm_provider="gemini", gemini_api_key="k", gemini_model="gemini-2.5-flash")
+    assert gemini.active_model == "gemini-2.5-flash"
+    assert gemini.is_provider_configured is True
+
+    openai_missing = AgentSettings(llm_provider="openai", openai_api_key="")
+    assert openai_missing.active_model == "gpt-4o-mini"
+    assert openai_missing.is_provider_configured is False
+
+    ollama = AgentSettings(llm_provider="ollama", ollama_model="llama3.2:1b")
+    assert ollama.active_model == "llama3.2:1b"
+    assert ollama.is_provider_configured is True

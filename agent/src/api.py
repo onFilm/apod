@@ -35,11 +35,13 @@ def _get_agent(session_id: str) -> APODAgent:
 
 
 @app.get("/health")
-def health() -> Dict[str, str]:
+def health() -> Dict[str, object]:
     """Liveness/readiness health endpoint for Docker and ECS."""
     return {
         "status": "ok",
-        "model": settings.ollama_model,
+        "provider": settings.llm_provider,
+        "model": settings.active_model,
+        "provider_configured": settings.is_provider_configured,
         "api_base": settings.api_base,
     }
 

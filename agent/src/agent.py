@@ -9,11 +9,11 @@ import requests
 from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.output_parsers import JsonOutputParser
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
-from langchain_ollama import ChatOllama
 from pydantic import ValidationError
 
 from .client import ApodApiClient
 from .config import AgentSettings, settings as default_settings
+from .llm import create_chat_model
 from .schemas import AgentQueryPlan, ApodItem
 
 logger = logging.getLogger(__name__)
@@ -44,19 +44,15 @@ Defaults:
 
 
 def build_chain(config: AgentSettings):
-    """Create the default LangChain prompt -> Ollama -> JSON parser chain."""
-    llm = ChatOllama(
-        model=config.ollama_model,
-        base_url=config.ollama_base_url,
-        temperature=0,
-    )
+    """Create the LangChain prompt -> configured LLM provider -> JSON parser chain."""
+    llm = create_chat_model(config)
     prompt = ChatPromptTemplate.from_messages(
         [
-            ("system", SYSTEM_PROMPT.format(default_page_size=config.default_page_size)),
+            ("system", SYSTEM_PROMPT),
             MessagesPlaceholder(variable_name="history"),
             ("human", "{user_query}"),
         ]
-    )
+    ).partial(default_page_size=str(config.default_page_size))
     return prompt | llm | JsonOutputParser()
 
 
